@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="theme-color" content="#f4f6f8" />
+        <title>PDF Reader</title>
+        <script type="module" src="/src/main.js"></script>
+    </head>
+    <body>
+        <main class="app-shell">
+            <header class="topbar">
+                <a class="brand" href="/" aria-label="PDF Reader">
+                    <span class="brand-mark" aria-hidden="true">P</span>
+                    <span>PDF Reader</span>
+                </a>
+                <label class="open-file" for="file-input">
+                    <span aria-hidden="true">＋</span> Open PDF
+                    <input id="file-input" type="file" accept="application/pdf,.pdf" />
+                </label>
+            </header>
+
+            <section class="workspace" aria-label="PDF viewer">
+                <div class="toolbar" role="toolbar" aria-label="Page and zoom controls">
+                    <div class="page-controls">
+                        <button id="previous-page" class="icon-button" type="button" aria-label="Previous page" title="Previous page" disabled>
+                            <span aria-hidden="true">←</span>
+                        </button>
+                        <label class="page-indicator">
+                            <input id="page-number" type="number" min="1" value="1" aria-label="Current page" disabled />
+                            <span>of <output id="page-count">—</output></span>
+                        </label>
+                        <button id="next-page" class="icon-button" type="button" aria-label="Next page" title="Next page" disabled>
+                            <span aria-hidden="true">→</span>
+                        </button>
+                    </div>
+                    <span class="toolbar-divider" aria-hidden="true"></span>
+                    <div class="zoom-controls">
+                        <button id="zoom-out" class="icon-button" type="button" aria-label="Zoom out" title="Zoom out" disabled>−</button>
+                        <output id="zoom-level" class="zoom-level">—</output>
+                        <button id="zoom-in" class="icon-button" type="button" aria-label="Zoom in" title="Zoom in" disabled>＋</button>
+                        <button id="spread-toggle" class="mode-button" type="button" aria-pressed="false" disabled>Spread</button>
+                    </div>
+                </div>
+
+                <div id="page-stage" class="page-stage" aria-live="polite">
+                    <div id="empty-state" class="empty-state">
+                        <div class="empty-icon" aria-hidden="true">PDF</div>
+                        <label class="primary-button" for="file-input">Choose a PDF</label>
+                    </div>
+                    <div id="loading-state" class="loading-state" hidden>Loading PDF…</div>
+                    <div id="error-state" class="error-state" role="alert" hidden></div>
+                    <div id="page-view" class="page-view">
+                        <canvas id="pdf-canvas" aria-label="PDF page"></canvas>
+                        <canvas id="pdf-canvas-secondary" aria-label="Next PDF page" hidden></canvas>
+                    </div>
+                </div>
+                <footer class="statusbar">
+                    <span id="document-name">No document open</span>
+                </footer>
+            </section>
+        </main>
+    </body>
+</html>
