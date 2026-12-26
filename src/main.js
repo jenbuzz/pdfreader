@@ -22,9 +22,20 @@ const elements = {
     zoomOut: document.querySelector('#zoom-out'),
     zoomLevel: document.querySelector('#zoom-level'),
     spreadToggle: document.querySelector('#spread-toggle'),
+    panTool: document.querySelector('#pan-tool'),
+    drawTool: document.querySelector('#draw-tool'),
+    textTool: document.querySelector('#text-tool'),
+    annotationColor: document.querySelector('#annotation-color'),
+    annotationWidth: document.querySelector('#annotation-width'),
+    deleteAnnotation: document.querySelector('#delete-annotation'),
+    undoAnnotation: document.querySelector('#undo-annotation'),
+    redoAnnotation: document.querySelector('#redo-annotation'),
 };
 
 const canvases = [elements.canvas, elements.secondaryCanvas];
+const layers = [document.querySelector('#annotation-layer'), document.querySelector('#annotation-layer-secondary')];
+const sheets = [...document.querySelectorAll('.page-sheet')];
+const pageView = document.querySelector('#page-view');
 let pdfDocument = null;
 let currentPage = 1;
 let spreadMode = false;
@@ -35,6 +46,176 @@ let loadSequence = 0;
 let renderSequence = 0;
 let wheelZoomTimer = null;
 let panStart = null;
+let activeTool = 'pan';
+let annotationPages = {};
+let annotationKey = null;
+let selectedAnnotation = null;
+let undoStack = [];
+let redoStack = [];
+let activeStroke = null;
+let textEditor = null;
+const svgNamespace = 'http://www.w3.org/2000/svg';
+
+function saveAnnotations() {
+    if (!annotationKey) return;
+    try { localStorage.setItem(annotationKey, JSON.stringify(annotationPages)); } catch { /* Storage can be unavailable or full. */ }
+}
+
+function updateAnnotationControls() {
+    elements.panTool.setAttribute('aria-pressed', String(activeTool === 'pan'));
+    elements.drawTool.setAttribute('aria-pressed', String(activeTool === 'draw'));
+    elements.textTool.setAttribute('aria-pressed', String(activeTool === 'text'));
+    elements.deleteAnnotation.disabled = !selectedAnnotation;
+    elements.undoAnnotation.disabled = undoStack.length === 0;
+    elements.redoAnnotation.disabled = redoStack.length === 0;
+    layers.forEach((layer) => layer.classList.toggle('is-drawing', activeTool === 'draw'));
+    layers.forEach((layer) => layer.classList.add('is-interactive'));
+}
+
+function currentAnnotations(pageNumber) {
+    return annotationPages[pageNumber] ?? (annotationPages[pageNumber] = []);
+}
+
+function renderAnnotations(index, pageNumber, viewport) {
+    const layer = layers[index];
+    layer.setAttribute('viewBox', `0 0 ${viewport.width} ${viewport.height}`);
+    layer.setAttribute('width', viewport.width);
+    layer.setAttribute('height', viewport.height);
+    layer.replaceChildren();
+    for (const annotation of currentAnnotations(pageNumber)) {
+        const node = document.createElementNS(svgNamespace, annotation.type === 'path' ? 'path' : 'text');
+        node.dataset.annotationId = annotation.id;
+        if (annotation.type === 'path') {
+            node.setAttribute('d', annotation.points.map((point, pointIndex) => `${pointIndex ? 'L' : 'M'} ${point.x * viewport.width} ${point.y * viewport.height}`).join(' '));
+            node.setAttribute('fill', 'none');
+            node.setAttribute('stroke', annotation.color);
+            node.setAttribute('stroke-width', String(annotation.width * viewport.width / 800));
+            node.setAttribute('stroke-linecap', 'round');
+            node.setAttribute('stroke-linejoin', 'round');
+        } else {
+            node.setAttribute('x', String(annotation.x * viewport.width));
+            node.setAttribute('y', String(annotation.y * viewport.height));
+            node.setAttribute('fill', annotation.color);
+            node.setAttribute('font-size', String(annotation.size * viewport.width / 800));
+            node.textContent = annotation.text;
+        }
+        node.classList.toggle('is-selected', annotation.id === selectedAnnotation);
+        layer.append(node);
+    }
+}
+
+function snapshotAnnotations() {
+    undoStack.push(JSON.stringify(annotationPages));
+    if (undoStack.length > 100) undoStack.shift();
+    redoStack = [];
+    saveAnnotations();
+    updateAnnotationControls();
+}
+
+function applyHistory(from, to) {
+    if (!from.length) return;
+    to.push(JSON.stringify(annotationPages));
+    annotationPages = JSON.parse(from.pop());
+    selectedAnnotation = null;
+    saveAnnotations();
+    renderPage().catch(showRenderError);
+    updateAnnotationControls();
+}
+
+function setTool(tool) {
+    activeTool = tool;
+    updateAnnotationControls();
+}
+
+function eventPoint(event, layer) {
+    const box = layer.getBoundingClientRect();
+    return { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
+}
+
+function beginTextEdit(index, pageNumber, point, annotation = null) {
+    textEditor?.input.remove();
+    if (!annotation) {
+        selectedAnnotation = null;
+        updateAnnotationControls();
+    }
+    const layer = layers[index];
+    const viewport = layer.viewBox.baseVal;
+    const value = annotation?.text ?? '';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'inline-text-editor';
+    input.value = value;
+    input.placeholder = 'Type text…';
+    input.setAttribute('aria-label', 'Annotation text');
+    const x = annotation?.x ?? point.x;
+    const y = annotation?.y ?? point.y;
+    const size = annotation?.size ?? Number(elements.annotationWidth.value) * 7;
+    input.style.left = `${x * 100}%`;
+    input.style.top = `${y * 100}%`;
+    input.style.fontSize = `${size * viewport.width / 800}px`;
+    input.style.color = annotation?.color ?? elements.annotationColor.value;
+    layer.parentElement.append(input);
+    textEditor = { input, index, pageNumber, annotation, original: value, point: { x, y }, size };
+    input.focus();
+    input.select();
+
+    let finished = false;
+    const finish = (commit) => {
+        if (finished) return;
+        finished = true;
+        const editor = textEditor;
+        textEditor = null;
+        input.remove();
+        if (!commit || !editor) return;
+        const text = input.value.trim();
+        if (editor.annotation) {
+            if (!text || text === editor.original) return;
+            snapshotAnnotations();
+            editor.annotation.text = text;
+        } else {
+            if (!text) return;
+            snapshotAnnotations();
+            const created = {
+                id: crypto.randomUUID(), type: 'text', text,
+                x: editor.point.x, y: editor.point.y,
+                color: elements.annotationColor.value, size: editor.size,
+            };
+            currentAnnotations(editor.pageNumber).push(created);
+            selectedAnnotation = created.id;
+        }
+        saveAnnotations();
+        redrawVisibleAnnotations();
+        updateAnnotationControls();
+    };
+    input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+        if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+        event.stopPropagation();
+    });
+    input.addEventListener('blur', () => finish(true));
+}
+
+pageView.addEventListener('pointerdown', (event) => {
+    if (!pdfDocument || activeTool !== 'text' || event.button !== 0) return;
+    if (event.target.closest('.inline-text-editor') || event.target.closest('[data-annotation-id]')) return;
+    const sheet = event.target.closest('.page-sheet');
+    const index = sheets.indexOf(sheet);
+    if (index < 0 || sheet.hidden) return;
+    beginTextEdit(index, currentPage + index, eventPoint(event, sheet));
+    event.preventDefault();
+    event.stopPropagation();
+}, true);
+
+function redrawVisibleAnnotations() {
+    const visiblePages = [currentPage, ...(spreadMode && currentPage < pdfDocument.numPages ? [currentPage + 1] : [])];
+    visiblePages.forEach((pageNumber, index) => {
+        if (pdfDocument) {
+            pdfDocument.getPage(pageNumber).then((page) => {
+                if (pageNumber === currentPage + index) renderAnnotations(index, pageNumber, page.getViewport({ scale: currentScale }));
+            });
+        }
+    });
+}
 
 function updatePageControls() {
     elements.pageNumber.value = String(currentPage);
@@ -47,7 +228,8 @@ function setControlsEnabled(enabled) {
     elements.pageNumber.disabled = !enabled;
     elements.zoomIn.disabled = !enabled;
     elements.zoomOut.disabled = !enabled;
-    elements.spreadToggle.disabled = !enabled || pdfDocument.numPages < 2;
+    elements.spreadToggle.disabled = !enabled || !pdfDocument || pdfDocument.numPages < 2;
+    [elements.panTool, elements.drawTool, elements.textTool, elements.annotationColor, elements.annotationWidth].forEach((control) => { control.disabled = !enabled; });
     updatePageControls();
 }
 
@@ -83,6 +265,10 @@ async function renderPage() {
         canvas.height = Math.floor(viewport.height * outputScale);
         canvas.style.width = `${Math.floor(viewport.width)}px`;
         canvas.style.height = `${Math.floor(viewport.height)}px`;
+        sheets[index].style.width = `${Math.floor(viewport.width)}px`;
+        sheets[index].style.height = `${Math.floor(viewport.height)}px`;
+        sheets[index].hidden = false;
+        renderAnnotations(index, pageNumbers[index], viewport);
         canvas.hidden = false;
         return page.render({
             canvasContext: context,
@@ -91,6 +277,7 @@ async function renderPage() {
         });
     });
     elements.secondaryCanvas.hidden = pages.length < 2;
+    sheets[1].hidden = pages.length < 2;
     elements.empty.hidden = true;
     elements.loading.hidden = true;
     elements.error.hidden = true;
@@ -118,7 +305,12 @@ async function openPdf(source, name) {
     renderTasks = [];
     elements.error.hidden = true;
     elements.empty.hidden = true;
+    selectedAnnotation = null;
+    undoStack = [];
+    redoStack = [];
+    updateAnnotationControls();
     for (const canvas of canvases) canvas.hidden = true;
+    sheets.forEach((sheet) => { sheet.hidden = true; });
     elements.loading.hidden = false;
 
     try {
@@ -142,6 +334,12 @@ async function openPdf(source, name) {
         elements.spreadToggle.setAttribute('aria-pressed', 'false');
         elements.pageCount.textContent = String(document.numPages);
         elements.documentName.textContent = name;
+        annotationKey = `pdfreader-annotations-${document.fingerprints?.[0] ?? name}`;
+        try { annotationPages = JSON.parse(localStorage.getItem(annotationKey) ?? '{}'); } catch { annotationPages = {}; }
+        undoStack = [];
+        redoStack = [];
+        selectedAnnotation = null;
+        updateAnnotationControls();
         elements.pageNumber.max = String(document.numPages);
         setControlsEnabled(true);
         await renderPage();
@@ -149,6 +347,7 @@ async function openPdf(source, name) {
         if (sequence !== loadSequence) return;
         elements.loading.hidden = true;
         for (const canvas of canvases) canvas.hidden = true;
+        sheets.forEach((sheet) => { sheet.hidden = true; });
         elements.error.textContent = `Could not open this PDF: ${error.message}`;
         elements.error.hidden = false;
         setControlsEnabled(false);
@@ -195,26 +394,14 @@ elements.spreadToggle.addEventListener('click', () => {
 });
 
 for (const canvas of canvases) {
-    canvas.addEventListener(
-        'wheel',
-        (event) => {
-            if (!pdfDocument) return;
-            event.preventDefault();
-
-            let delta = event.deltaY;
-            if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) delta *= 16;
-            if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) delta *= elements.stage.clientHeight;
-
-            zoom = Math.max(0.25, Math.min(4, (zoom ?? currentScale) * Math.exp(-delta * 0.0015)));
-            elements.zoomLevel.textContent = `${Math.round(zoom * 100)}%`;
-            clearTimeout(wheelZoomTimer);
-            wheelZoomTimer = setTimeout(() => renderPage().catch(showRenderError), 70);
-        },
-        { passive: false },
-    );
-
     canvas.addEventListener('pointerdown', (event) => {
-        if (!pdfDocument || event.button !== 0) return;
+        const index = canvases.indexOf(canvas);
+        if (!pdfDocument || event.button !== 0 || activeTool !== 'text') return;
+        beginTextEdit(index, currentPage + index, eventPoint(event, canvas));
+        event.preventDefault();
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+        if (!pdfDocument || event.button !== 0 || activeTool !== 'pan') return;
         panStart = {
             canvas,
             x: event.clientX,
@@ -246,6 +433,115 @@ for (const canvas of canvases) {
     canvas.addEventListener('pointerup', stopPanning);
     canvas.addEventListener('pointercancel', stopPanning);
 }
+
+elements.stage.addEventListener('wheel', (event) => {
+    if (!pdfDocument) return;
+    event.preventDefault();
+
+    let delta = event.deltaY;
+    if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) delta *= 16;
+    if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) delta *= elements.stage.clientHeight;
+
+    zoom = Math.max(0.25, Math.min(4, (zoom ?? currentScale) * Math.exp(-delta * 0.0015)));
+    elements.zoomLevel.textContent = `${Math.round(zoom * 100)}%`;
+    clearTimeout(wheelZoomTimer);
+    wheelZoomTimer = setTimeout(() => renderPage().catch(showRenderError), 70);
+}, { passive: false });
+
+layers.forEach((layer, index) => {
+    layer.addEventListener('pointerdown', (event) => {
+        if (!pdfDocument || event.button !== 0 || !layer.closest('.page-sheet') || layer.closest('.page-sheet').hidden) return;
+        const pageNumber = currentPage + index;
+        const hit = event.target.closest('[data-annotation-id]');
+        if (hit && activeTool !== 'draw') {
+            selectedAnnotation = hit.dataset.annotationId;
+            redrawVisibleAnnotations();
+            updateAnnotationControls();
+            return;
+        }
+        if (activeTool === 'pan') {
+            panStart = { canvas: canvases[index], layer, x: event.clientX, y: event.clientY, scrollLeft: elements.stage.scrollLeft, scrollTop: elements.stage.scrollTop };
+            layer.setPointerCapture(event.pointerId);
+            canvases[index].classList.add('is-panning');
+            event.preventDefault();
+            return;
+        }
+        if (activeTool === 'text') {
+            beginTextEdit(index, pageNumber, eventPoint(event, layer));
+            return;
+        }
+        if (activeTool !== 'draw') return;
+        snapshotAnnotations();
+        const point = eventPoint(event, layer);
+        activeStroke = { id: crypto.randomUUID(), type: 'path', points: [point], color: elements.annotationColor.value, width: Number(elements.annotationWidth.value) };
+        currentAnnotations(pageNumber).push(activeStroke);
+        layer.setPointerCapture(event.pointerId);
+        const viewport = layer.viewBox.baseVal;
+        renderAnnotations(index, pageNumber, { width: viewport.width, height: viewport.height });
+    });
+    layer.addEventListener('dblclick', (event) => {
+        const hit = event.target.closest('[data-annotation-id]');
+        if (!hit) return;
+        const annotation = currentAnnotations(currentPage + index).find((item) => item.id === hit.dataset.annotationId);
+        if (annotation?.type === 'text') {
+            event.preventDefault();
+            beginTextEdit(index, currentPage + index, { x: annotation.x, y: annotation.y }, annotation);
+        }
+    });
+    layer.addEventListener('pointermove', (event) => {
+        if (panStart?.layer === layer) {
+            elements.stage.scrollLeft = panStart.scrollLeft - (event.clientX - panStart.x);
+            elements.stage.scrollTop = panStart.scrollTop - (event.clientY - panStart.y);
+            event.preventDefault();
+            return;
+        }
+        if (!activeStroke || !layer.hasPointerCapture(event.pointerId)) return;
+        activeStroke.points.push(eventPoint(event, layer));
+        const viewport = layer.viewBox.baseVal;
+        renderAnnotations(index, currentPage + index, { width: viewport.width, height: viewport.height });
+    });
+    const finishStroke = (event) => {
+        if (panStart?.layer === layer) {
+            panStart.canvas.classList.remove('is-panning');
+            panStart = null;
+            if (layer.hasPointerCapture(event.pointerId)) layer.releasePointerCapture(event.pointerId);
+            return;
+        }
+        if (!activeStroke) return;
+        activeStroke = null;
+        if (layer.hasPointerCapture(event.pointerId)) layer.releasePointerCapture(event.pointerId);
+        saveAnnotations();
+    };
+    layer.addEventListener('pointerup', finishStroke);
+    layer.addEventListener('pointercancel', finishStroke);
+});
+
+elements.panTool.addEventListener('click', () => setTool('pan'));
+elements.drawTool.addEventListener('click', () => setTool('draw'));
+elements.textTool.addEventListener('click', () => setTool('text'));
+elements.deleteAnnotation.addEventListener('click', () => {
+    if (!selectedAnnotation) return;
+    snapshotAnnotations();
+    for (const page of Object.values(annotationPages)) {
+        const position = page.findIndex((annotation) => annotation.id === selectedAnnotation);
+        if (position >= 0) page.splice(position, 1);
+    }
+    selectedAnnotation = null;
+    saveAnnotations();
+    redrawVisibleAnnotations();
+    updateAnnotationControls();
+});
+elements.undoAnnotation.addEventListener('click', () => applyHistory(undoStack, redoStack));
+elements.redoAnnotation.addEventListener('click', () => applyHistory(redoStack, undoStack));
+window.addEventListener('keydown', (event) => {
+    if ((event.key === 'Delete' || event.key === 'Backspace') && selectedAnnotation && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+        elements.deleteAnnotation.click();
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        (event.shiftKey ? elements.redoAnnotation : elements.undoAnnotation).click();
+    }
+});
 
 elements.fileInput.addEventListener('change', (event) => {
     const file = event.target.files?.[0];

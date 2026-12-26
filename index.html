@@ -22,6 +22,16 @@
 
             <section class="workspace" aria-label="PDF viewer">
                 <div class="toolbar" role="toolbar" aria-label="Page and zoom controls">
+                    <div class="annotation-tools" aria-label="Annotation tools">
+                        <button id="pan-tool" class="mode-button" type="button" aria-pressed="true" title="Pan pages">Pan</button>
+                        <button id="draw-tool" class="mode-button" type="button" aria-pressed="false" title="Draw on the page">Draw</button>
+                        <button id="text-tool" class="mode-button" type="button" aria-pressed="false" title="Add text to the page">Text</button>
+                        <label class="tool-option">Color <input id="annotation-color" type="color" value="#e53935" aria-label="Annotation color"></label>
+                        <label class="tool-option">Width <input id="annotation-width" type="range" min="1" max="12" value="3" aria-label="Pen width"></label>
+                        <button id="delete-annotation" class="mode-button" type="button" disabled>Delete</button>
+                        <button id="undo-annotation" class="mode-button" type="button" disabled aria-label="Undo annotation">Undo</button>
+                        <button id="redo-annotation" class="mode-button" type="button" disabled aria-label="Redo annotation">Redo</button>
+                    </div>
                     <div class="page-controls">
                         <button id="previous-page" class="icon-button" type="button" aria-label="Previous page" title="Previous page" disabled>
                             <span aria-hidden="true">←</span>
@@ -51,8 +61,8 @@
                     <div id="loading-state" class="loading-state" hidden>Loading PDF…</div>
                     <div id="error-state" class="error-state" role="alert" hidden></div>
                     <div id="page-view" class="page-view">
-                        <canvas id="pdf-canvas" aria-label="PDF page"></canvas>
-                        <canvas id="pdf-canvas-secondary" aria-label="Next PDF page" hidden></canvas>
+                        <div class="page-sheet"><canvas id="pdf-canvas" aria-label="PDF page"></canvas><svg id="annotation-layer" class="annotation-layer" aria-label="Page annotations"></svg></div>
+                        <div class="page-sheet" hidden><canvas id="pdf-canvas-secondary" aria-label="Next PDF page" hidden></canvas><svg id="annotation-layer-secondary" class="annotation-layer" aria-label="Page annotations"></svg></div>
                     </div>
                 </div>
                 <footer class="statusbar">

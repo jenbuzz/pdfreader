@@ -128,6 +128,7 @@ input {
 .toolbar {
     min-height: 58px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 22px;
@@ -135,6 +136,36 @@ input {
     border-bottom: 1px solid var(--line);
     background: #fff;
 }
+
+.annotation-tools {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.tool-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #64707b;
+    font-size: 11px;
+}
+
+.tool-option input[type='color'] {
+    width: 27px;
+    height: 27px;
+    padding: 2px;
+    border: 1px solid #e3e7eb;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+}
+
+.tool-option input[type='range'] { width: 66px; accent-color: var(--accent); }
+.mode-button:disabled { opacity: 0.5; cursor: default; }
 
 .page-controls,
 .zoom-controls {
@@ -262,6 +293,38 @@ input {
     padding: 24px;
 }
 
+.page-sheet {
+    position: relative;
+    flex: none;
+    width: fit-content;
+    height: fit-content;
+    background: white;
+    box-shadow: 0 5px 20px rgb(28 39 51 / 16%), 0 0 0 1px rgb(22 39 56 / 7%);
+}
+
+.page-sheet[hidden] { display: none; }
+.page-sheet > canvas { box-shadow: none; }
+.annotation-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: auto; touch-action: none; }
+.annotation-layer.is-interactive { pointer-events: auto; }
+.annotation-layer.is-drawing { cursor: crosshair; }
+.annotation-layer text { user-select: none; cursor: pointer; }
+.annotation-layer path { pointer-events: stroke; cursor: pointer; }
+.annotation-layer .is-selected { filter: drop-shadow(0 0 2px #2867e8); }
+.inline-text-editor {
+    position: absolute;
+    z-index: 2;
+    min-width: 100px;
+    max-width: calc(100% - 8px);
+    padding: 1px 3px;
+    transform: translateY(-85%);
+    border: 1px solid var(--accent);
+    border-radius: 2px;
+    outline: 2px solid rgb(40 103 232 / 18%);
+    background: rgb(255 255 255 / 94%);
+    font-family: inherit;
+    line-height: 1.15;
+}
+
 #pdf-canvas,
 #pdf-canvas-secondary {
     display: block;
@@ -273,9 +336,7 @@ input {
     cursor: grab;
     touch-action: none;
     user-select: none;
-    box-shadow:
-        0 5px 20px rgb(28 39 51 / 16%),
-        0 0 0 1px rgb(22 39 56 / 7%);
+    box-shadow: none;
 }
 
 #pdf-canvas.is-panning,
