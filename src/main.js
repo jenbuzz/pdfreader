@@ -1,6 +1,7 @@
 import './style.css';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.mjs?url';
+import { PDFDocument } from 'pdf-lib';
 
 const PDFJS_ROOT = new URL('/pdfjs/', window.location.origin);
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
@@ -13,6 +14,7 @@ const elements = {
     loading: document.querySelector('#loading-state'),
     error: document.querySelector('#error-state'),
     fileInput: document.querySelector('#file-input'),
+    savePdf: document.querySelector('#save-pdf'),
     documentName: document.querySelector('#document-name'),
     pageNumber: document.querySelector('#page-number'),
     pageCount: document.querySelector('#page-count'),
@@ -70,6 +72,68 @@ function updateAnnotationControls() {
     elements.redoAnnotation.disabled = redoStack.length === 0;
     layers.forEach((layer) => layer.classList.toggle('is-drawing', activeTool === 'draw'));
     layers.forEach((layer) => layer.classList.add('is-interactive'));
+}
+
+async function savePdf() {
+    if (!pdfDocument) return;
+    if (textEditor) textEditor.input.blur();
+    const button = elements.savePdf;
+    button.disabled = true;
+    button.textContent = 'Saving…';
+    try {
+        const output = await PDFDocument.create();
+        for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
+            const page = await pdfDocument.getPage(pageNumber);
+            const viewport = page.getViewport({ scale: 2 });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            const context = canvas.getContext('2d');
+            await page.render({ canvasContext: context, viewport }).promise;
+
+            for (const annotation of annotationPages[pageNumber] ?? []) {
+                context.save();
+                context.strokeStyle = annotation.color;
+                context.fillStyle = annotation.color;
+                if (annotation.type === 'path') {
+                    context.beginPath();
+                    annotation.points.forEach((point, index) => {
+                        const x = point.x * viewport.width;
+                        const y = point.y * viewport.height;
+                        if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
+                    });
+                    context.lineWidth = annotation.width * viewport.width / 800;
+                    context.lineCap = 'round';
+                    context.lineJoin = 'round';
+                    context.stroke();
+                } else {
+                    context.font = `${annotation.size * viewport.width / 800}px sans-serif`;
+                    context.textBaseline = 'alphabetic';
+                    context.fillText(annotation.text, annotation.x * viewport.width, annotation.y * viewport.height);
+                }
+                context.restore();
+            }
+
+            const image = await output.embedPng(canvas.toDataURL('image/png'));
+            const pdfPage = output.addPage([viewport.width / 2, viewport.height / 2]);
+            pdfPage.drawImage(image, { x: 0, y: 0, width: viewport.width / 2, height: viewport.height / 2 });
+            canvas.width = 0;
+            canvas.height = 0;
+        }
+        const bytes = await output.save();
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${(elements.documentName.textContent || 'document').replace(/\.pdf$/i, '')}-annotated.pdf`;
+        link.click();
+        URL.revokeObjectURL(url);
+    } catch (error) {
+        elements.error.textContent = `Could not save this PDF: ${error.message}`;
+        elements.error.hidden = false;
+    } finally {
+        button.disabled = !pdfDocument;
+        button.textContent = 'Save';
+    }
 }
 
 function currentAnnotations(pageNumber) {
@@ -225,6 +289,7 @@ function updatePageControls() {
 }
 
 function setControlsEnabled(enabled) {
+    elements.savePdf.disabled = !enabled;
     elements.pageNumber.disabled = !enabled;
     elements.zoomIn.disabled = !enabled;
     elements.zoomOut.disabled = !enabled;
@@ -553,6 +618,7 @@ elements.fileInput.addEventListener('change', (event) => {
         .catch(showRenderError);
     event.target.value = '';
 });
+elements.savePdf.addEventListener('click', savePdf);
 
 let resizeTimer = null;
 window.addEventListener('resize', () => {
