@@ -23,6 +23,8 @@ const elements = {
     zoomIn: document.querySelector('#zoom-in'),
     zoomOut: document.querySelector('#zoom-out'),
     zoomLevel: document.querySelector('#zoom-level'),
+    rotateCounterclockwise: document.querySelector('#rotate-counterclockwise'),
+    rotateClockwise: document.querySelector('#rotate-clockwise'),
     spreadToggle: document.querySelector('#spread-toggle'),
     panTool: document.querySelector('#pan-tool'),
     drawTool: document.querySelector('#draw-tool'),
@@ -41,6 +43,7 @@ const pageView = document.querySelector('#page-view');
 let pdfDocument = null;
 let currentPage = 1;
 let spreadMode = false;
+let pageRotations = {};
 let zoom = null;
 let currentScale = 1;
 let renderTasks = [];
@@ -84,20 +87,22 @@ async function savePdf() {
         const output = await PDFDocument.create();
         for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
             const page = await pdfDocument.getPage(pageNumber);
-            const viewport = page.getViewport({ scale: 2 });
+            const viewport = page.getViewport({ scale: 2, rotation: page.rotate + (pageRotations[pageNumber] ?? 0) });
             const canvas = document.createElement('canvas');
             canvas.width = Math.ceil(viewport.width);
             canvas.height = Math.ceil(viewport.height);
             const context = canvas.getContext('2d');
             await page.render({ canvasContext: context, viewport }).promise;
 
+            const rotation = pageRotations[pageNumber] ?? 0;
             for (const annotation of annotationPages[pageNumber] ?? []) {
                 context.save();
                 context.strokeStyle = annotation.color;
                 context.fillStyle = annotation.color;
                 if (annotation.type === 'path') {
                     context.beginPath();
-                    annotation.points.forEach((point, index) => {
+                    annotation.points.forEach((originalPoint, index) => {
+                        const point = rotatePoint(originalPoint, rotation);
                         const x = point.x * viewport.width;
                         const y = point.y * viewport.height;
                         if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
@@ -109,7 +114,8 @@ async function savePdf() {
                 } else {
                     context.font = `${annotation.size * viewport.width / 800}px sans-serif`;
                     context.textBaseline = 'alphabetic';
-                    context.fillText(annotation.text, annotation.x * viewport.width, annotation.y * viewport.height);
+                    const point = rotatePoint(annotation, rotation);
+                    context.fillText(annotation.text, point.x * viewport.width, point.y * viewport.height);
                 }
                 context.restore();
             }
@@ -140,25 +146,39 @@ function currentAnnotations(pageNumber) {
     return annotationPages[pageNumber] ?? (annotationPages[pageNumber] = []);
 }
 
+function rotatePoint(point, degrees) {
+    switch (((degrees % 360) + 360) % 360) {
+        case 90: return { x: 1 - point.y, y: point.x };
+        case 180: return { x: 1 - point.x, y: 1 - point.y };
+        case 270: return { x: point.y, y: 1 - point.x };
+        default: return point;
+    }
+}
+
 function renderAnnotations(index, pageNumber, viewport) {
     const layer = layers[index];
     layer.setAttribute('viewBox', `0 0 ${viewport.width} ${viewport.height}`);
     layer.setAttribute('width', viewport.width);
     layer.setAttribute('height', viewport.height);
     layer.replaceChildren();
+    const rotation = pageRotations[pageNumber] ?? 0;
     for (const annotation of currentAnnotations(pageNumber)) {
         const node = document.createElementNS(svgNamespace, annotation.type === 'path' ? 'path' : 'text');
         node.dataset.annotationId = annotation.id;
         if (annotation.type === 'path') {
-            node.setAttribute('d', annotation.points.map((point, pointIndex) => `${pointIndex ? 'L' : 'M'} ${point.x * viewport.width} ${point.y * viewport.height}`).join(' '));
+            node.setAttribute('d', annotation.points.map((point, pointIndex) => {
+                const rotated = rotatePoint(point, rotation);
+                return `${pointIndex ? 'L' : 'M'} ${rotated.x * viewport.width} ${rotated.y * viewport.height}`;
+            }).join(' '));
             node.setAttribute('fill', 'none');
             node.setAttribute('stroke', annotation.color);
             node.setAttribute('stroke-width', String(annotation.width * viewport.width / 800));
             node.setAttribute('stroke-linecap', 'round');
             node.setAttribute('stroke-linejoin', 'round');
         } else {
-            node.setAttribute('x', String(annotation.x * viewport.width));
-            node.setAttribute('y', String(annotation.y * viewport.height));
+            const point = rotatePoint(annotation, rotation);
+            node.setAttribute('x', String(point.x * viewport.width));
+            node.setAttribute('y', String(point.y * viewport.height));
             node.setAttribute('fill', annotation.color);
             node.setAttribute('font-size', String(annotation.size * viewport.width / 800));
             node.textContent = annotation.text;
@@ -191,9 +211,9 @@ function setTool(tool) {
     updateAnnotationControls();
 }
 
-function eventPoint(event, layer) {
+function eventPoint(event, layer, pageNumber) {
     const box = layer.getBoundingClientRect();
-    return { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
+    return rotatePoint({ x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height }, -(pageRotations[pageNumber] ?? 0));
 }
 
 function beginTextEdit(index, pageNumber, point, annotation = null) {
@@ -214,8 +234,9 @@ function beginTextEdit(index, pageNumber, point, annotation = null) {
     const x = annotation?.x ?? point.x;
     const y = annotation?.y ?? point.y;
     const size = annotation?.size ?? Number(elements.annotationWidth.value) * 7;
-    input.style.left = `${x * 100}%`;
-    input.style.top = `${y * 100}%`;
+    const displayPoint = rotatePoint({ x, y }, pageRotations[pageNumber] ?? 0);
+    input.style.left = `${displayPoint.x * 100}%`;
+    input.style.top = `${displayPoint.y * 100}%`;
     input.style.fontSize = `${size * viewport.width / 800}px`;
     input.style.color = annotation?.color ?? elements.annotationColor.value;
     layer.parentElement.append(input);
@@ -265,7 +286,7 @@ pageView.addEventListener('pointerdown', (event) => {
     const sheet = event.target.closest('.page-sheet');
     const index = sheets.indexOf(sheet);
     if (index < 0 || sheet.hidden) return;
-    beginTextEdit(index, currentPage + index, eventPoint(event, sheet));
+    beginTextEdit(index, currentPage + index, eventPoint(event, sheet, currentPage + index));
     event.preventDefault();
     event.stopPropagation();
 }, true);
@@ -275,7 +296,7 @@ function redrawVisibleAnnotations() {
     visiblePages.forEach((pageNumber, index) => {
         if (pdfDocument) {
             pdfDocument.getPage(pageNumber).then((page) => {
-                if (pageNumber === currentPage + index) renderAnnotations(index, pageNumber, page.getViewport({ scale: currentScale }));
+                if (pageNumber === currentPage + index) renderAnnotations(index, pageNumber, page.getViewport({ scale: currentScale, rotation: page.rotate + (pageRotations[pageNumber] ?? 0) }));
             });
         }
     });
@@ -294,6 +315,8 @@ function setControlsEnabled(enabled) {
     elements.zoomIn.disabled = !enabled;
     elements.zoomOut.disabled = !enabled;
     elements.spreadToggle.disabled = !enabled || !pdfDocument || pdfDocument.numPages < 2;
+    elements.rotateCounterclockwise.disabled = !enabled || spreadMode;
+    elements.rotateClockwise.disabled = !enabled || spreadMode;
     [elements.panTool, elements.drawTool, elements.textTool, elements.annotationColor, elements.annotationWidth].forEach((control) => { control.disabled = !enabled; });
     updatePageControls();
 }
@@ -325,7 +348,7 @@ async function renderPage() {
     const tasks = pages.map((page, index) => {
         const canvas = canvases[index];
         const context = canvas.getContext('2d', { alpha: false });
-        const viewport = page.getViewport({ scale });
+        const viewport = page.getViewport({ scale, rotation: page.rotate + (pageRotations[pageNumbers[index]] ?? 0) });
         canvas.width = Math.floor(viewport.width * outputScale);
         canvas.height = Math.floor(viewport.height * outputScale);
         canvas.style.width = `${Math.floor(viewport.width)}px`;
@@ -395,6 +418,7 @@ async function openPdf(source, name) {
         pdfDocument = document;
         currentPage = 1;
         spreadMode = false;
+        pageRotations = {};
         zoom = null;
         elements.spreadToggle.setAttribute('aria-pressed', 'false');
         elements.pageCount.textContent = String(document.numPages);
@@ -455,14 +479,31 @@ elements.spreadToggle.addEventListener('click', () => {
     spreadMode = !spreadMode;
     if (spreadMode && currentPage % 2 === 0) currentPage -= 1;
     elements.spreadToggle.setAttribute('aria-pressed', String(spreadMode));
+    elements.rotateCounterclockwise.disabled = spreadMode;
+    elements.rotateClockwise.disabled = spreadMode;
     renderPage().catch(showRenderError);
 });
+
+function rotateCurrentPage(degrees) {
+    if (!pdfDocument) return;
+    if (spreadMode) {
+        spreadMode = false;
+        elements.spreadToggle.setAttribute('aria-pressed', 'false');
+    }
+    pageRotations[currentPage] = ((pageRotations[currentPage] ?? 0) + degrees + 360) % 360;
+    elements.rotateCounterclockwise.disabled = false;
+    elements.rotateClockwise.disabled = false;
+    renderPage().catch(showRenderError);
+}
+
+elements.rotateCounterclockwise.addEventListener('click', () => rotateCurrentPage(-90));
+elements.rotateClockwise.addEventListener('click', () => rotateCurrentPage(90));
 
 for (const canvas of canvases) {
     canvas.addEventListener('pointerdown', (event) => {
         const index = canvases.indexOf(canvas);
         if (!pdfDocument || event.button !== 0 || activeTool !== 'text') return;
-        beginTextEdit(index, currentPage + index, eventPoint(event, canvas));
+        beginTextEdit(index, currentPage + index, eventPoint(event, canvas, currentPage + index));
         event.preventDefault();
     });
     canvas.addEventListener('pointerdown', (event) => {
@@ -532,12 +573,12 @@ layers.forEach((layer, index) => {
             return;
         }
         if (activeTool === 'text') {
-            beginTextEdit(index, pageNumber, eventPoint(event, layer));
+            beginTextEdit(index, pageNumber, eventPoint(event, layer, pageNumber));
             return;
         }
         if (activeTool !== 'draw') return;
         snapshotAnnotations();
-        const point = eventPoint(event, layer);
+        const point = eventPoint(event, layer, pageNumber);
         activeStroke = { id: crypto.randomUUID(), type: 'path', points: [point], color: elements.annotationColor.value, width: Number(elements.annotationWidth.value) };
         currentAnnotations(pageNumber).push(activeStroke);
         layer.setPointerCapture(event.pointerId);
@@ -561,7 +602,7 @@ layers.forEach((layer, index) => {
             return;
         }
         if (!activeStroke || !layer.hasPointerCapture(event.pointerId)) return;
-        activeStroke.points.push(eventPoint(event, layer));
+        activeStroke.points.push(eventPoint(event, layer, currentPage + index));
         const viewport = layer.viewBox.baseVal;
         renderAnnotations(index, currentPage + index, { width: viewport.width, height: viewport.height });
     });
