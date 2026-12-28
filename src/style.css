@@ -236,6 +236,7 @@ input {
 .page-indicator input {
     width: 42px;
     height: 32px;
+    background-color: #ffffff;
     border: 1px solid #e3e7eb;
     border-radius: 7px;
     color: var(--ink);
@@ -322,15 +323,22 @@ input {
 
 .page-sheet[hidden] { display: none; }
 .page-sheet > canvas { box-shadow: none; }
-.annotation-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: auto; touch-action: none; }
-.annotation-layer.is-interactive { pointer-events: auto; }
+.annotation-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; touch-action: none; }
+.annotation-layer.is-interactive { pointer-events: none; }
+.annotation-layer.is-drawing { pointer-events: auto; }
 .annotation-layer.is-drawing { cursor: crosshair; }
-.annotation-layer text { user-select: none; cursor: pointer; }
+.annotation-layer text { pointer-events: auto; user-select: none; cursor: move; }
 .annotation-layer path { pointer-events: stroke; cursor: pointer; }
 .annotation-layer .is-selected { filter: drop-shadow(0 0 2px #2867e8); }
+.pdf-text-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.pdf-text-layer .textLayer span { -webkit-user-select: none; user-select: none; }
+.pdf-text-layer.is-selectable .textLayer { pointer-events: none; }
+.pdf-text-layer.is-selectable .textLayer span { pointer-events: auto; -webkit-user-select: text; user-select: text; }
+.pdf-text-layer .textLayer ::selection { background: rgb(40 103 232 / 28%); }
 .inline-text-editor {
     position: absolute;
     z-index: 2;
+    box-sizing: border-box;
     min-width: 100px;
     max-width: calc(100% - 8px);
     padding: 1px 3px;

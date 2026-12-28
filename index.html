@@ -27,6 +27,7 @@
                 <div class="toolbar" role="toolbar" aria-label="Page and zoom controls">
                     <div class="annotation-tools" aria-label="Annotation tools">
                         <button id="pan-tool" class="mode-button" type="button" aria-pressed="true" title="Pan pages">Pan</button>
+                        <button id="select-tool" class="mode-button" type="button" aria-pressed="false" title="Select PDF text">Select</button>
                         <button id="draw-tool" class="mode-button" type="button" aria-pressed="false" title="Draw on the page">Draw</button>
                         <button id="text-tool" class="mode-button" type="button" aria-pressed="false" title="Add text to the page">Text</button>
                         <label class="tool-option">Color <input id="annotation-color" type="color" value="#e53935" aria-label="Annotation color" /></label>
@@ -67,10 +68,10 @@
                     <div id="error-state" class="error-state" role="alert" hidden></div>
                     <div id="page-view" class="page-view">
                         <div class="page-sheet">
-                            <canvas id="pdf-canvas" aria-label="PDF page"></canvas><svg id="annotation-layer" class="annotation-layer" aria-label="Page annotations"></svg>
+                            <canvas id="pdf-canvas" aria-label="PDF page"></canvas><div class="pdf-text-layer" aria-label="Selectable PDF text"></div><svg id="annotation-layer" class="annotation-layer" aria-label="Page annotations"></svg>
                         </div>
                         <div class="page-sheet" hidden>
-                            <canvas id="pdf-canvas-secondary" aria-label="Next PDF page" hidden></canvas
+                            <canvas id="pdf-canvas-secondary" aria-label="Next PDF page" hidden></canvas><div class="pdf-text-layer" aria-label="Selectable PDF text"></div
                             ><svg id="annotation-layer-secondary" class="annotation-layer" aria-label="Page annotations"></svg>
                         </div>
                     </div>
