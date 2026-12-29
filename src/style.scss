@@ -33,6 +33,16 @@ input {
     font: inherit;
 }
 
+.btn { font-size: 13px; font-weight: 600; }
+.btn-primary { --bs-btn-bg: var(--accent); --bs-btn-border-color: var(--accent); --bs-btn-hover-bg: var(--accent-dark); --bs-btn-hover-border-color: var(--accent-dark); }
+.btn-outline-secondary { --bs-btn-color: #5d6873; --bs-btn-border-color: #e3e7eb; --bs-btn-hover-color: var(--accent); --bs-btn-hover-bg: #f4f7ff; --bs-btn-hover-border-color: #b7c9f4; }
+.form-control:focus, .form-range:focus::-webkit-slider-thumb { border-color: #9ab5f4; box-shadow: 0 0 0 3px rgb(40 103 232 / 10%); }
+.open-file, .save-file, .primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.save-file { --bs-btn-color: var(--accent); --bs-btn-border-color: var(--line); --bs-btn-hover-color: var(--accent); --bs-btn-hover-bg: #f4f7ff; --bs-btn-hover-border-color: #b7c9f4; }
+.icon-button { padding: 0; }
+.mode-button[aria-pressed='true'] { --bs-btn-color: var(--accent); --bs-btn-border-color: #b7c9f4; --bs-btn-bg: #f4f7ff; }
+.mode-button:disabled, .icon-button:disabled { opacity: .5; }
+
 .app-shell {
     height: 100%;
     display: flex;

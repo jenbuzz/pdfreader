@@ -1,4 +1,6 @@
-import './style.css';
+import 'bootstrap/dist/css/bootstrap.min.css';
+import '@fortawesome/fontawesome-free/css/all.min.css';
+import './style.scss';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import { TextLayerBuilder } from 'pdfjs-dist/web/pdf_viewer.mjs';
@@ -364,7 +366,14 @@ function setControlsEnabled(enabled) {
     elements.spreadToggle.disabled = !enabled || !pdfDocument || pdfDocument.numPages < 2;
     elements.rotateCounterclockwise.disabled = !enabled || spreadMode;
     elements.rotateClockwise.disabled = !enabled || spreadMode;
-    [elements.panTool, elements.selectTool, elements.drawTool, elements.textTool, elements.annotationColor, elements.annotationWidth].forEach((control) => { control.disabled = !enabled; });
+    [
+        elements.panTool,
+        elements.selectTool,
+        elements.drawTool,
+        elements.textTool,
+        elements.annotationColor,
+        elements.annotationWidth,
+    ].forEach((control) => { control.disabled = !enabled; });
     updatePageControls();
 }
 

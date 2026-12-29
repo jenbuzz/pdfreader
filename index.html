@@ -9,60 +9,60 @@
     </head>
     <body>
         <main class="app-shell">
-            <header class="topbar">
+            <header class="topbar d-flex align-items-center justify-content-between">
                 <a class="brand" href="/" aria-label="PDF Reader">
-                    <span class="brand-mark" aria-hidden="true">P</span>
+                    <span class="brand-mark" aria-hidden="true"><i class="fa-solid fa-file-pdf"></i></span>
                     <span>PDF Reader</span>
                 </a>
-                <div>
-                    <label class="open-file" for="file-input">
-                        <span aria-hidden="true">＋</span> Open PDF
+                <div class="d-flex align-items-center gap-2">
+                    <label class="open-file btn btn-primary" for="file-input">
+                        <i class="fa-solid fa-folder-open" aria-hidden="true"></i> Open PDF
                         <input id="file-input" type="file" accept="application/pdf,.pdf" />
                     </label>
-                    <button id="save-pdf" class="save-file" type="button" disabled>Save</button>
+                    <button id="save-pdf" class="save-file btn btn-outline-primary" type="button" disabled><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save</button>
                 </div>
             </header>
 
             <section class="workspace" aria-label="PDF viewer">
-                <div class="toolbar" role="toolbar" aria-label="Page and zoom controls">
-                    <div class="annotation-tools" aria-label="Annotation tools">
-                        <button id="pan-tool" class="mode-button" type="button" aria-pressed="true" title="Pan pages">Pan</button>
-                        <button id="select-tool" class="mode-button" type="button" aria-pressed="false" title="Select PDF text">Select</button>
-                        <button id="draw-tool" class="mode-button" type="button" aria-pressed="false" title="Draw on the page">Draw</button>
-                        <button id="text-tool" class="mode-button" type="button" aria-pressed="false" title="Add text to the page">Text</button>
-                        <label class="tool-option">Color <input id="annotation-color" type="color" value="#e53935" aria-label="Annotation color" /></label>
-                        <label class="tool-option">Width <input id="annotation-width" type="range" min="1" max="12" value="3" aria-label="Pen width" /></label>
-                        <button id="delete-annotation" class="mode-button" type="button" disabled>Delete</button>
-                        <button id="undo-annotation" class="mode-button" type="button" disabled aria-label="Undo annotation">Undo</button>
-                        <button id="redo-annotation" class="mode-button" type="button" disabled aria-label="Redo annotation">Redo</button>
+                <div class="toolbar d-flex flex-wrap align-items-center justify-content-center" role="toolbar" aria-label="Page and zoom controls">
+                    <div class="annotation-tools d-flex flex-wrap align-items-center justify-content-center" aria-label="Annotation tools">
+                        <button id="pan-tool" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-pressed="true" title="Pan pages"><i class="fa-solid fa-hand" aria-hidden="true"></i> Pan</button>
+                        <button id="select-tool" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-pressed="false" title="Select PDF text"><i class="fa-solid fa-i-cursor" aria-hidden="true"></i> Select</button>
+                        <button id="draw-tool" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-pressed="false" title="Draw on the page"><i class="fa-solid fa-pen" aria-hidden="true"></i> Draw</button>
+                        <button id="text-tool" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-pressed="false" title="Add text to the page"><i class="fa-solid fa-font" aria-hidden="true"></i> Text</button>
+                        <label class="tool-option">Color <input id="annotation-color" class="form-control form-control-color" type="color" value="#e53935" aria-label="Annotation color" /></label>
+                        <label class="tool-option">Width <input id="annotation-width" class="form-range" type="range" min="1" max="12" value="3" aria-label="Pen width" /></label>
+                        <button id="delete-annotation" class="mode-button btn btn-sm btn-outline-secondary" type="button" disabled><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete</button>
+                        <button id="undo-annotation" class="mode-button btn btn-sm btn-outline-secondary" type="button" disabled aria-label="Undo annotation" title="Undo"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
+                        <button id="redo-annotation" class="mode-button btn btn-sm btn-outline-secondary" type="button" disabled aria-label="Redo annotation" title="Redo"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
                     </div>
-                    <div class="page-controls">
-                        <button id="previous-page" class="icon-button" type="button" aria-label="Previous page" title="Previous page" disabled>
-                            <span aria-hidden="true">←</span>
+                    <div class="page-controls d-flex align-items-center">
+                        <button id="previous-page" class="icon-button btn btn-outline-secondary" type="button" aria-label="Previous page" title="Previous page" disabled>
+                            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
                         </button>
                         <label class="page-indicator">
-                            <input id="page-number" type="number" min="1" value="1" aria-label="Current page" disabled />
+                            <input id="page-number" class="form-control form-control-sm" type="number" min="1" value="1" aria-label="Current page" disabled />
                             <span>of <output id="page-count">—</output></span>
                         </label>
-                        <button id="next-page" class="icon-button" type="button" aria-label="Next page" title="Next page" disabled>
-                            <span aria-hidden="true">→</span>
+                        <button id="next-page" class="icon-button btn btn-outline-secondary" type="button" aria-label="Next page" title="Next page" disabled>
+                            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                         </button>
                     </div>
                     <span class="toolbar-divider" aria-hidden="true"></span>
-                    <div class="zoom-controls">
-                        <button id="zoom-out" class="icon-button" type="button" aria-label="Zoom out" title="Zoom out" disabled>−</button>
+                    <div class="zoom-controls d-flex align-items-center">
+                        <button id="zoom-out" class="icon-button btn btn-outline-secondary" type="button" aria-label="Zoom out" title="Zoom out" disabled><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
                         <output id="zoom-level" class="zoom-level">—</output>
-                        <button id="zoom-in" class="icon-button" type="button" aria-label="Zoom in" title="Zoom in" disabled>＋</button>
-                        <button id="rotate-counterclockwise" class="mode-button" type="button" aria-label="Rotate counterclockwise" title="Rotate counterclockwise" disabled>↶</button>
-                        <button id="rotate-clockwise" class="mode-button" type="button" aria-label="Rotate clockwise" title="Rotate clockwise" disabled>↷</button>
-                        <button id="spread-toggle" class="mode-button" type="button" aria-pressed="false" disabled>Spread</button>
+                        <button id="zoom-in" class="icon-button btn btn-outline-secondary" type="button" aria-label="Zoom in" title="Zoom in" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+                        <button id="rotate-counterclockwise" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-label="Rotate counterclockwise" title="Rotate counterclockwise" disabled><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
+                        <button id="rotate-clockwise" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-label="Rotate clockwise" title="Rotate clockwise" disabled><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
+                        <button id="spread-toggle" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-pressed="false" disabled><i class="fa-solid fa-book-open" aria-hidden="true"></i> Spread</button>
                     </div>
                 </div>
 
                 <div id="page-stage" class="page-stage" aria-live="polite">
                     <div id="empty-state" class="empty-state">
-                        <div class="empty-icon" aria-hidden="true">PDF</div>
-                        <label class="primary-button" for="file-input">Choose a PDF</label>
+                        <div class="empty-icon" aria-hidden="true"><i class="fa-solid fa-file-pdf"></i></div>
+                        <label class="primary-button btn btn-primary" for="file-input"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Choose a PDF</label>
                     </div>
                     <div id="loading-state" class="loading-state" hidden>Loading PDF…</div>
                     <div id="error-state" class="error-state" role="alert" hidden></div>
