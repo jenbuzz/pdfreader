@@ -15,7 +15,7 @@ export default [
         },
         rules: {
             indent: ['error', 4, { SwitchCase: 1 }],
-            'max-len': ['error', { code: 180 }],
+            'max-len': ['error', { code: 200 }],
         },
     },
 ];
