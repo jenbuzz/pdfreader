@@ -26,25 +26,25 @@
             <section class="workspace" aria-label="PDF viewer">
                 <div class="toolbar d-flex flex-wrap align-items-center justify-content-center" role="toolbar" aria-label="Page and zoom controls">
                     <div class="d-flex flex-wrap align-items-center justify-content-center w-100 gap-2" aria-label="Annotation tools">
-                        <button id="pan-tool" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-pressed="true" title="Pan pages">
+                        <button id="pan-tool" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-pressed="true" title="Pan">
                             <i class="fa-solid fa-hand" aria-hidden="true"></i>
                         </button>
-                        <button id="select-tool" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-pressed="false" title="Select PDF text">
+                        <button id="select-tool" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-pressed="false" title="Select text">
                             <i class="fa-solid fa-i-cursor" aria-hidden="true"></i>
                         </button>
-                        <button id="draw-tool" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-pressed="false" title="Draw on the page">
+                        <button id="draw-tool" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-pressed="false" title="Draw">
                             <i class="fa-solid fa-pen" aria-hidden="true"></i>
                         </button>
-                        <button id="text-tool" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-pressed="false" title="Add text to the page">
+                        <button id="text-tool" class="mode-button btn btn-sm btn-outline-secondary" type="button" aria-pressed="false" title="Add text">
                             <i class="fa-solid fa-font" aria-hidden="true"></i>
                         </button>
-                        <label class="tool-option">Color <input id="annotation-color" class="form-control form-control-color" type="color" value="#dc3545" aria-label="Annotation color" /></label>
-                        <label class="tool-option">Width <input id="annotation-width" class="form-range" type="range" min="1" max="12" value="3" aria-label="Pen width" /></label>
+                        <label class="tool-option">Color <input id="annotation-color" class="form-control form-control-color" type="color" value="#dc3545" aria-label="Color" /></label>
+                        <label class="tool-option">Width <input id="annotation-width" class="form-range" type="range" min="1" max="12" value="3" aria-label="Width" /></label>
                         <button id="delete-annotation" class="mode-button btn btn-sm btn-outline-secondary" type="button" disabled><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
-                        <button id="undo-annotation" class="mode-button btn btn-sm btn-outline-secondary" type="button" disabled aria-label="Undo annotation" title="Undo">
+                        <button id="undo-annotation" class="mode-button btn btn-sm btn-outline-secondary" type="button" disabled aria-label="Undo" title="Undo">
                             <i class="fa-solid fa-arrow-turn-up" aria-hidden="true"></i>
                         </button>
-                        <button id="redo-annotation" class="mode-button btn btn-sm btn-outline-secondary" type="button" disabled aria-label="Redo annotation" title="Redo">
+                        <button id="redo-annotation" class="mode-button btn btn-sm btn-outline-secondary" type="button" disabled aria-label="Redo" title="Redo">
                             <i class="fa-solid fa-arrow-turn-down" aria-hidden="true"></i>
                         </button>
                     </div>
@@ -97,13 +97,13 @@
                     <div id="page-view" class="page-view">
                         <div class="page-sheet">
                             <canvas id="pdf-canvas" aria-label="PDF page"></canvas>
-                            <div class="pdf-text-layer" aria-label="Selectable PDF text"></div>
-                            <svg id="annotation-layer" class="annotation-layer" aria-label="Page annotations"></svg>
+                            <div class="pdf-text-layer"></div>
+                            <svg id="annotation-layer" class="annotation-layer"></svg>
                         </div>
                         <div class="page-sheet" hidden>
                             <canvas id="pdf-canvas-secondary" aria-label="Next PDF page" hidden></canvas>
-                            <div class="pdf-text-layer" aria-label="Selectable PDF text"></div>
-                            <svg id="annotation-layer-secondary" class="annotation-layer" aria-label="Page annotations"></svg>
+                            <div class="pdf-text-layer"></div>
+                            <svg id="annotation-layer-secondary" class="annotation-layer"></svg>
                         </div>
                     </div>
                 </div>
