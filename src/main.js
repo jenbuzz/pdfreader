@@ -286,6 +286,7 @@ function beginTextEdit(index, pageNumber, point, annotation = null) {
             };
             currentAnnotations(editor.pageNumber).push(created);
             selectedAnnotation = created.id;
+            setTool('pan');
         }
         saveAnnotations();
         redrawVisibleAnnotations();
